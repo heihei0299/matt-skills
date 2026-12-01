@@ -1,13 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const ROOT = path.resolve(path.dirname(CLI), '..');
+import { REPO_ROOT as ROOT, copyCliFixture, runCli } from './cli-helpers.js';
 const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/proprietary.json'), 'utf8'));
 const defaults = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'config/default.json'), 'utf8')));
 const sourceNames = fs.readdirSync(path.join(ROOT, '.agents/skills'), { withFileTypes: true })
@@ -17,14 +13,6 @@ const sourceNames = fs.readdirSync(path.join(ROOT, '.agents/skills'), { withFile
 const repoLocal = new Set(config.repoLocal);
 const distributableNames = sourceNames.filter((name) => !repoLocal.has(name));
 const defaultNames = sourceNames.filter((name) => defaults.has(name));
-
-function runCli(args, cwd = ROOT, env = {}) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
-  });
-}
 
 function namesFromText(stdout) {
   return stdout.trim().split('\n').filter(Boolean).map((line) => line.split(' — ')[0]).sort();
@@ -65,30 +53,18 @@ test('list --all exposes all distributable skills and no repo-local skills', () 
   assert.equal(json.stdout.includes('commit-check'), false);
 });
 
-test('list uses canonical Skill directory names when frontmatter differs', () => {
-  const source = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-source-'));
-  try {
-    for (const name of ['.agents', 'bin', 'config']) {
-      fs.cpSync(path.join(ROOT, name), path.join(source, name), { recursive: true });
-    }
-    fs.cpSync(path.join(ROOT, 'package.json'), path.join(source, 'package.json'));
-    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(source, 'node_modules'), 'dir');
-    const skillFile = path.join(source, '.agents', 'skills', 'tdd-implement', 'SKILL.md');
-    fs.writeFileSync(
-      skillFile,
-      fs.readFileSync(skillFile, 'utf8').replace(/^name: tdd-implement$/m, 'name: renamed-skill'),
-    );
+test('list uses canonical Skill directory names when frontmatter differs', (t) => {
+  const source = copyCliFixture(t);
+  const skillFile = path.join(source, '.agents', 'skills', 'tdd-implement', 'SKILL.md');
+  fs.writeFileSync(
+    skillFile,
+    fs.readFileSync(skillFile, 'utf8').replace(/^name: tdd-implement$/m, 'name: renamed-skill'),
+  );
 
-    const result = spawnSync(process.execPath, [path.join(source, 'bin', 'cli.js'), 'list', '--all'], {
-      cwd: source,
-      encoding: 'utf8',
-    });
-    assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /^tdd-implement —/m);
-    assert.doesNotMatch(result.stdout, /^renamed-skill —/m);
-  } finally {
-    fs.rmSync(source, { recursive: true, force: true });
-  }
+  const result = runCli(['list', '--all'], { cwd: source, cliPath: path.join(source, 'bin', 'cli.js') });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /^tdd-implement —/m);
+  assert.doesNotMatch(result.stdout, /^renamed-skill —/m);
 });
 
 test('install --all --dest copies only distributable skills', () => {
@@ -157,7 +133,7 @@ test('install --all never distributes repo-local skills to project or global tar
     await t.test(`project ${tool}`, () => {
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-project-'));
       try {
-        const result = runCli(['install', '--tools', tool, '--all'], cwd);
+        const result = runCli(['install', '--tools', tool, '--all'], { cwd });
         assert.equal(result.status, 0, result.stderr);
         assert.deepEqual(listDirectories(path.join(cwd, rel)), distributableNames);
       } finally {
@@ -175,7 +151,7 @@ test('install --all never distributes repo-local skills to project or global tar
     await t.test(`global ${tool}`, () => {
       const home = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-home-'));
       try {
-        const result = runCli(['install', '--tools', tool, '--all', '--global'], ROOT, { HOME: home });
+        const result = runCli(['install', '--tools', tool, '--all', '--global'], { env: { HOME: home } });
         assert.equal(result.status, 0, result.stderr);
         assert.deepEqual(listDirectories(path.join(home, rel)), distributableNames);
       } finally {

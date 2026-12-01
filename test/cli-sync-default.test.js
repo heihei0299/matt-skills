@@ -1,21 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { syncProjectSkills } from '../bin/project/skills.js';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const REPO_ROOT = path.resolve(path.dirname(CLI), '..');
-
-function runCli(args, cwd = REPO_ROOT) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    cwd,
-    encoding: 'utf8',
-  });
-}
+import { runCli } from './cli-helpers.js';
 
 function createTarget() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-dest-'));
@@ -239,7 +228,7 @@ test('a failed settings write preserves the original settings and permissions', 
       };
       require('node:module').syncBuiltinESMExports();
     `);
-    const result = spawnSync(process.execPath, ['--require', preload, CLI, 'sync', '--dest', dest], { encoding: 'utf8' });
+    const result = runCli(['sync', '--dest', dest], { nodeArgs: ['--require', preload] });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stderr, /injected settings write failure/);
     assert.equal(fs.readFileSync(settingsFile, 'utf8'), original);

@@ -106,6 +106,13 @@ Install options:
 提示：matt-skills --help 查看全量
 `;
 
+const COMMANDS = new Map([
+  ['init', { help: HELP_INIT, run: runInit }],
+  ['sync', { help: HELP_SYNC, run: runSync }],
+  ['list', { help: HELP_LIST, run: runList }],
+  ['install', { help: HELP_INSTALL, run: runInstall }],
+  ['check', { help: HELP_CHECK, run: runCheck }],
+]);
 
 async function main() {
   const args = process.argv.slice(2);
@@ -122,54 +129,27 @@ async function main() {
   }
   // -h/--help suffix handling (global vs per-command)
   if (args.includes('-h') || args.includes('--help')) {
-    const known = ['init', 'sync', 'list', 'install', 'check'];
-    const first = args[0];
-    const cmd = known.includes(first) ? first : null;
-    if (cmd === 'init') { process.stdout.write(HELP_INIT); return; }
-    if (cmd === 'sync') { process.stdout.write(HELP_SYNC); return; }
-    if (cmd === 'list') { process.stdout.write(HELP_LIST); return; }
-    if (cmd === 'check') { process.stdout.write(HELP_CHECK); return; }
-    if (cmd === 'install') { process.stdout.write(HELP_INSTALL); return; }
-    process.stdout.write(HELP_GLOBAL);
+    process.stdout.write(COMMANDS.get(args[0])?.help ?? HELP_GLOBAL);
     return;
   }
   if (args.length === 0) {
     process.stdout.write(HELP_GLOBAL);
     return;
   }
-  const [command, ...rest] = args;
-  const knownCommands = new Set(['list', 'init', 'sync', 'install', 'check', 'update']);
-  if (!knownCommands.has(command)) {
-    process.stderr.write(`error: unknown command '${command}'\n`);
-    process.stderr.write(`Run 'matt-skills --help' for usage.\n`);
-    process.exitCode = 2;
-    return;
-  }
-  if (command === 'list') {
-    await runList(rest);
-    return;
-  }
-  if (command === 'init') {
-    await runInit(rest);
-    return;
-  }
-  if (command === 'sync') {
-    await runSync(rest);
-    return;
-  }
-  if (command === 'install') {
-    await runInstall(rest);
-    return;
-  }
-  if (command === 'check') {
-    await runCheck(rest);
-    return;
-  }
-  if (command === 'update') {
+  const [commandName, ...rest] = args;
+  if (commandName === 'update') {
     process.stderr.write('update 已合并到 sync（默认即增量同步）\n');
     process.exitCode = 2;
     return;
   }
+  const command = COMMANDS.get(commandName);
+  if (!command) {
+    process.stderr.write(`error: unknown command '${commandName}'\n`);
+    process.stderr.write(`Run 'matt-skills --help' for usage.\n`);
+    process.exitCode = 2;
+    return;
+  }
+  await command.run(rest);
 }
 main().catch((error) => {
   process.stderr.write(`error: ${error.message}\n`);

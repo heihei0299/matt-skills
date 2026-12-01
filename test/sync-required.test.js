@@ -4,17 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const REPO_ROOT = path.resolve(path.dirname(CLI), '..');
-
-function runCli(args, cwd = REPO_ROOT) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    cwd,
-    encoding: 'utf8',
-  });
-}
+import { REPO_ROOT, runCli } from './cli-helpers.js';
 
 function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));

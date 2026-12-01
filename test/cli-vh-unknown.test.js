@@ -1,14 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const REPO_ROOT = path.resolve(path.dirname(CLI), '..');
-function runCli(args, cwd = REPO_ROOT) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
-}
+import { runCli } from './cli-helpers.js';
 
 test('matt-skills -v / --version outputs bare version and exit 0', () => {
   for (const a of ['-v', '--version']) {

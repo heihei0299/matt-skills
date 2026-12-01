@@ -1,17 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const REPO_ROOT = path.resolve(path.dirname(CLI), '..');
-
-function runCli(args) {
-  return spawnSync(process.execPath, [CLI, ...args], { cwd: REPO_ROOT, encoding: 'utf8' });
-}
+import { REPO_ROOT, runCli } from './cli-helpers.js';
 
 function readProprietary() {
   return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'config/proprietary.json'), 'utf8')).all;

@@ -1,13 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-
-const CLI = fileURLToPath(new URL('../bin/cli.js', import.meta.url));
-const REPO_ROOT = path.resolve(path.dirname(CLI), '..');
+import { CLI, REPO_ROOT, runCli } from './cli-helpers.js';
 
 // Independent literal: the distributable skills shipped to user projects.
 const SKILL_NAMES = [
@@ -71,15 +67,6 @@ const SAMPLE_LINES = [
 const GRILL_WITH_DOCS_DESCRIPTION =
   'A relentless interview to sharpen a plan or design, which also creates docs (ADR\'s and glossary) as we go.';
 
-function runCli(args, cwd = REPO_ROOT, opts = {}) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, ...(opts.env || {}) },
-    input: opts.input,
-  });
-}
-
 test('`list` exits 0 and prints default workflow skills by default', () => {
   const { status, stdout, stderr } = runCli(['list']);
   assert.equal(status, 0, stderr);
@@ -135,7 +122,7 @@ test('`list --all --json` emits all distributable skills', () => {
 test('`list` works from any working directory (temp dir)', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-'));
   try {
-    const { status, stdout, stderr } = runCli(['list'], tmp);
+    const { status, stdout, stderr } = runCli(['list'], { cwd: tmp });
     assert.equal(status, 0, stderr);
     assert.equal(stdout.trim().split('\n').filter(Boolean).length, PROGRAMMING_SKILL_NAMES.length);
   } finally {
@@ -194,7 +181,7 @@ test('`install --all` rerun without --force skips existing skills and does not o
 test('`install --tools codex --all` lands in `.agents/skills/` under the working directory', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex', '--all'], cwd);
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex', '--all'], { cwd });
     assert.equal(status, 0, stderr);
     const target = path.join(cwd, '.agents', 'skills');
     const installed = fs
@@ -232,7 +219,7 @@ test('`install --force` overwrites existing skills', () => {
 test('interactive install searches and selects from the default workflow catalog', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-interactive-install-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], cwd, { input: 'grill-with-docs \n' });
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], { cwd, input: 'grill-with-docs \n' });
     assert.equal(status, 0, stderr);
     const installed = fs
       .readdirSync(path.join(cwd, '.agents', 'skills'), { withFileTypes: true })
@@ -250,7 +237,7 @@ test('interactive install searches and selects from the default workflow catalog
 test('interactive install handles a search with no matches', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-interactive-install-empty-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], cwd, { input: 'no-such-skill\n' });
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], { cwd, input: 'no-such-skill\n' });
     assert.equal(status, 0, stderr);
     assert.match(stdout, /未选择任何技能/);
     assert.ok(!fs.existsSync(path.join(cwd, '.agents', 'skills')));
@@ -262,7 +249,7 @@ test('interactive install handles a search with no matches', () => {
 test('`install --tools codex` without --all prints a no-skill message and exits 0', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], cwd, { input: '\n' });
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex'], { cwd, input: '\n' });
     assert.equal(status, 0, stderr);
     assert.match(stdout, /未选择任何技能/);
     assert.ok(!fs.existsSync(path.join(cwd, '.agents', 'skills')), 'nothing should be installed');
@@ -290,7 +277,7 @@ test('project install maps each tool to its default project directory', async (t
     await t.test(`${tool} → ${rel}`, () => {
       const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
       try {
-        const { status, stdout, stderr } = runCli(['install', '--tools', tool, '--all'], cwd);
+        const { status, stdout, stderr } = runCli(['install', '--tools', tool, '--all'], { cwd });
         assert.equal(status, 0, stderr);
         const target = path.join(cwd, rel);
         const installed = fs
@@ -314,7 +301,6 @@ test('global install maps each tool under $HOME', async (t) => {
       try {
         const { status, stdout, stderr } = runCli(
           ['install', '--tools', tool, '--all', '--global'],
-          REPO_ROOT,
           { env: { HOME: home } },
         );
         assert.equal(status, 0, stderr);
@@ -336,7 +322,7 @@ test('global install maps each tool under $HOME', async (t) => {
 test('`install --tools claude,codex --all` deduplicates the shared project directory', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'claude,codex', '--all'], cwd);
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'claude,codex', '--all'], { cwd });
     assert.equal(status, 0, stderr);
     for (const rel of ['.agents/skills']) {
       const target = path.join(cwd, rel);
@@ -357,7 +343,7 @@ test('`--dest` overrides tool mapping and ignores `--tools`', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-dest-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex', '--all', '--dest', dest], cwd);
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'codex', '--all', '--dest', dest], { cwd });
     assert.equal(status, 0, stderr);
     const installed = fs
       .readdirSync(dest, { withFileTypes: true })
@@ -376,7 +362,7 @@ test('`--dest` overrides tool mapping and ignores `--tools`', () => {
 test('`install --tools` with only unknown tools prints a no-tool message and exits 0', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   try {
-    const { status, stdout, stderr } = runCli(['install', '--tools', 'bogus', '--all'], cwd);
+    const { status, stdout, stderr } = runCli(['install', '--tools', 'bogus', '--all'], { cwd });
     assert.equal(status, 0, stderr);
     assert.match(stdout, /未选择任何工具/);
     assert.ok(!fs.existsSync(path.join(cwd, '.agents', 'skills')));
@@ -388,7 +374,7 @@ test('`install --tools` with only unknown tools prints a no-tool message and exi
 test('`install` with an empty tool selection prints a no-tool message and exits 0', () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-cwd-'));
   try {
-    const { status, stdout, stderr } = runCli(['install'], cwd, { input: '\n' });
+    const { status, stdout, stderr } = runCli(['install'], { cwd, input: '\n' });
     assert.equal(status, 0, stderr);
     assert.match(stdout, /未选择任何工具/);
   } finally {

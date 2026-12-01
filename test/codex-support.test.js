@@ -4,11 +4,9 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { REPO_ROOT, runCli } from './cli-helpers.js';
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SMOKE = path.join(REPO_ROOT, 'tool', 'codex-smoke.js');
-const CLI = path.join(REPO_ROOT, 'bin', 'cli.js');
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
 const README = fs.readFileSync(path.join(REPO_ROOT, 'README.md'), 'utf8');
 
@@ -19,14 +17,6 @@ function runSmoke(env = {}) {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     env: { ...cleanEnv, ...env },
-  });
-}
-
-function runCli(args, cwd, env = {}) {
-  return spawnSync(process.execPath, [CLI, ...args], {
-    cwd,
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
   });
 }
 
@@ -81,12 +71,12 @@ test('Codex is an accepted target with shared project/global mappings and skill 
   const project = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-codex-project-'));
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'matt-skills-codex-home-'));
   try {
-    const projectResult = runCli(['install', '--tools', 'codex', '--all'], project);
+    const projectResult = runCli(['install', '--tools', 'codex', '--all'], { cwd: project });
     assert.equal(projectResult.status, 0, projectResult.stderr);
     assert.ok(fs.existsSync(path.join(project, '.agents', 'skills', 'tdd-implement', 'SKILL.md')));
     assert.equal(fs.existsSync(path.join(project, '.codex', 'skills')), false);
 
-    const globalResult = runCli(['install', '--global', '--tools', 'codex', '--all'], project, { HOME: home });
+    const globalResult = runCli(['install', '--global', '--tools', 'codex', '--all'], { cwd: project, env: { HOME: home } });
     assert.equal(globalResult.status, 0, globalResult.stderr);
     assert.ok(fs.existsSync(path.join(home, '.codex', 'skills', 'tdd-implement', 'SKILL.md')));
     assert.ok(fs.existsSync(path.join(REPO_ROOT, '.agents', 'skills', 'tdd-implement', 'agents', 'openai.yaml')));
