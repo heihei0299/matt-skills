@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -42,9 +43,27 @@ test('unmapped paths fall back to the full suite instead of guessing', () => {
 
 test('commit-check delegates history verification to tool/git-guard.js', () => {
   assert.match(skill, /node tool\/git-guard\.js check/);
-  assert.equal(run('tool/git-guard.js', ['record']).status, 0);
-  assert.equal(run('tool/git-guard.js', ['check']).status, 0);
-  assert.equal(run('tool/git-guard.js', ['clear']).status, 0);
+  // Runs in its own repository: the guard writes state into .git, which must
+  // never be the state of the repository under test.
+  const sandbox = mkdtempSync(path.join(os.tmpdir(), 'git-guard-'));
+  mkdirSync(path.join(sandbox, 'tool'), { recursive: true });
+  cpSync(path.join(dir, 'tool/git-guard.js'), path.join(sandbox, 'tool/git-guard.js'));
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' };
+  const git = (args) => execFileSync('git', args, { cwd: sandbox, env, encoding: 'utf8' }).trim();
+  const guard = (args) => spawnSync(process.execPath, [path.join(sandbox, 'tool/git-guard.js'), ...args], { cwd: sandbox, encoding: 'utf8' });
+  git(['init', '-q']);
+  git(['commit', '-q', '--allow-empty', '-m', 'one']);
+  const first = git(['rev-parse', 'HEAD']);
+  git(['commit', '-q', '--allow-empty', '-m', 'two']);
+
+  assert.equal(guard(['record']).status, 0);
+  assert.equal(guard(['check']).status, 0);
+  git(['reset', '-q', '--hard', first]);
+  const moved = guard(['check']);
+  assert.equal(moved.status, 1);
+  assert.match(moved.stderr, /history moved/);
+  assert.equal(guard(['clear']).status, 0);
+  assert.equal(existsSync(path.join(sandbox, '.git', 'matt-skills-base-head')), false);
 });
 
 test('sensitive scan is a script, not hand-written grep', () => {
