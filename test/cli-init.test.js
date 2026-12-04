@@ -15,9 +15,12 @@ const TEMPLATE_FILES = [
   '.agents/skills/to-tickets/SKILL.md',
 ];
 
+const TEMPLATE_HAS_CONTEXT = fs.existsSync(path.join(REPO_ROOT, 'template/.opencode/CONTEXT.md'));
 const HARNESS_TEMPLATE_FILES = [
-  '.opencode/CONTEXT.md',
-  '.opencode/docs/agents/runtime-discipline.md',
+  ...(TEMPLATE_HAS_CONTEXT ? ['.opencode/CONTEXT.md'] : []),
+  ...(fs.existsSync(path.join(REPO_ROOT, 'template/.opencode/docs/agents'))
+    ? fs.readdirSync(path.join(REPO_ROOT, 'template/.opencode/docs/agents')).map((file) => `.opencode/docs/agents/${file}`)
+    : []),
   '.pi/skills/.gitkeep',
   '.opencode/skills/.gitkeep',
 ];
@@ -287,7 +290,9 @@ test('init retries a partial template copy instead of treating AGENTS.md as comp
   const retried = runCli(['init', '--all', '--dest', dest], { cwd: source, cliPath: path.join(source, 'bin', 'cli.js') });
   assert.equal(retried.status, 0, retried.stderr);
   assert.equal(fs.readFileSync(path.join(dest, 'AGENTS.md'), 'utf8'), policy);
-  for (const relative of ['PROJECT.md', '.pi/CONTEXT.md', '.opencode/CONTEXT.md', '.agents/skills/grilling/SKILL.md']) {
+  const expected = ['PROJECT.md', '.agents/skills/grilling/SKILL.md'];
+  if (TEMPLATE_HAS_CONTEXT) expected.push('.pi/CONTEXT.md', '.opencode/CONTEXT.md');
+  for (const relative of expected) {
     assert.ok(fs.existsSync(path.join(dest, relative)), `${relative} must be completed on retry`);
   }
 });

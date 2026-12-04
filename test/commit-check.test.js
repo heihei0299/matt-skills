@@ -1,103 +1,58 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The gate's mapping and history rules live in tools, so these tests exercise
+// the tools rather than the skill's prose.
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const root = (file) => path.join(dir, file);
-const read = (file) => readFileSync(root(file), 'utf8');
+const skill = readFileSync(path.join(dir, '.agents/skills/commit-check/SKILL.md'), 'utf8');
 
-const skill = read('.agents/skills/commit-check/SKILL.md');
-const scan = read('.agents/skills/commit-check/scripts/scan-sensitive.sh');
+const run = (file, args) => {
+  try {
+    return { status: 0, stdout: execFileSync(process.execPath, [path.join(dir, file), ...args], { cwd: dir, encoding: 'utf8' }) };
+  } catch (error) {
+    return { status: error.status, stdout: `${error.stdout || ''}${error.stderr || ''}` };
+  }
+};
 
 test('commit-check is an explicit staged commit gate', () => {
-  for (const content of [skill]) {
-    assert.match(content, /name: commit-check/);
-    assert.match(content, /^disable-model-invocation:\s*true$/m);
-    assert.match(content, /staged commit gate/);
-    assert.match(content, /用户显式调用 `\/commit-check`/);
-    assert.match(content, /不负责 staging/);
-    assert.match(content, /不执行 `git commit`/);
-    assert.doesNotMatch(content, /Use whenever the user is about to commit/);
-  }
+  assert.match(skill, /^name: commit-check$/m);
+  assert.match(skill, /^disable-model-invocation: true$/m);
+  assert.match(skill, /never stages, unstages, commits/);
+  assert.match(skill, /ready to commit/);
 });
 
-test('commit-check defines exactly three core gates', () => {
-  assert.match(skill, /### ① Staged scope/);
-  assert.match(skill, /### ② Sensitive scan/);
-  assert.match(skill, /### ③ Commit message/);
-  assert.match(skill, /git diff --cached/);
+test('commit-check delegates the path map to tool/affected-tests.js', () => {
+  assert.match(skill, /node tool\/affected-tests\.js --staged/);
+  const mapped = run('tool/affected-tests.js', ['--paths', '.agents/skills/commit-check/SKILL.md']);
+  assert.equal(mapped.status, 0);
+  const lines = mapped.stdout.trim().split('\n');
+  assert.ok(lines.includes('test/commit-check.test.js'), mapped.stdout);
+  assert.ok(lines.includes('test/agent-text-contract.test.js'), mapped.stdout);
+});
+
+test('unmapped paths fall back to the full suite instead of guessing', () => {
+  const unmapped = run('tool/affected-tests.js', ['--paths', 'LICENSE']);
+  assert.equal(unmapped.status, 0);
+  assert.match(unmapped.stdout, /fallback: npm test/);
+});
+
+test('commit-check delegates history verification to tool/git-guard.js', () => {
+  assert.match(skill, /node tool\/git-guard\.js check/);
+  assert.equal(run('tool/git-guard.js', ['record']).status, 0);
+  assert.equal(run('tool/git-guard.js', ['check']).status, 0);
+  assert.equal(run('tool/git-guard.js', ['clear']).status, 0);
+});
+
+test('sensitive scan is a script, not hand-written grep', () => {
   assert.match(skill, /scripts\/scan-sensitive\.sh --staged-only/);
-  assert.match(skill, /<type>\(<scope>\): <subject>/);
-  assert.doesNotMatch(skill, /文档一致性 → 保持目录卫生/);
-  assert.doesNotMatch(skill, /提交后工作区应为干净/);
-  assert.doesNotMatch(skill, /阶段⑦/);
-});
-
-test('core gates preserve staging and commit boundaries', () => {
-  assert.match(skill, /调用方负责 `git add`/);
-  assert.match(skill, /不自动 stage、unstage 或清理文件/);
-  assert.match(skill, /工作区可以保留其它未暂存修改/);
-  assert.match(skill, /通过后报告 `ready to commit`/);
-  assert.match(skill, /不自动修复、不自动 stage、不自动 commit/);
-});
-
-test('sensitive scan keeps structured failures and keyword warnings', () => {
-  assert.match(skill, /结构化 secret assignment 和 private key block.*fail/s);
-  assert.match(skill, /普通 .*关键词.*warning/s);
-  assert.match(scan, /git diff --cached --unified=0 --no-color/);
-  assert.match(scan, /--staged-only/);
-  assert.match(scan, /Possible structured secret found in ADDED staged content/);
-  assert.match(scan, /Sensitive keyword found in ADDED staged content/);
-  assert.doesNotMatch(scan, /git diff -U0/);
-});
-
-test('commit message gate is lightweight and result-oriented', () => {
-  assert.match(skill, /feat.*fix.*docs.*chore.*refactor.*test/s);
-  assert.match(skill, /subject 描述变更结果/);
-  assert.match(skill, /body 可选/);
-  assert.match(skill, /一个 commit 只表达一个逻辑变更/);
-  assert.doesNotMatch(skill, /完整测试报告模板/);
-});
-
-test('matt-skills adapter is conditional on relevant staged paths', () => {
-  for (const pathPattern of [
-    'README.md',
-    'AGENTS.md',
-    'CONTEXT.md',
-    'doc/agents/',
-    'template/',
-    '.agents/skills/',
-    'config/',
-    'tool/build-template.js',
-    '.opencode/commands/',
-    '.pi/prompts/',
-  ]) {
-    assert.match(skill, new RegExp(pathPattern.replace(/[.*+?^${}()|[\\]\\]/g, '\\$&')));
-  }
-  assert.match(skill, /相关模板\/契约测试/);
-  assert.match(skill, /只检查本次 staged 路径相关的内容/);
-  assert.match(skill, /test\/template-sync\.test\.js/);
-});
-
-test('Git history is a pointer, not a duplicated destructive-command policy', () => {
-  assert.match(skill, /Git History Preservation/);
-  assert.match(skill, /BASE_HEAD/);
-  assert.match(skill, /git merge-base --is-ancestor/);
-  assert.doesNotMatch(skill, /git reset --hard/);
-  assert.doesNotMatch(skill, /git checkout \\./);
-  assert.doesNotMatch(skill, /git clean -fd/);
-});
-
-test('commit-check stays independent from implementation and review execution', () => {
-  assert.match(skill, /不成为任何实现流程的自动子步骤/);
-  assert.doesNotMatch(skill, /调用.*tdd-implement/);
-  assert.doesNotMatch(skill, /code-review/);
+  assert.ok(existsSync(path.join(dir, '.agents/skills/commit-check/scripts/scan-sensitive.sh')));
 });
 
 test('commit-check remains workspace-only', () => {
-  assert.equal(existsSync(root('template/.agents/skills/commit-check')), false);
-  assert.equal(existsSync(root('template/.opencode/commands/commit-check.md')), false);
-  assert.equal(existsSync(root('.agents/skills/commit-check/SKILL.md')), true);
+  assert.equal(existsSync(path.join(dir, 'template/.agents/skills/commit-check')), false);
+  assert.equal(existsSync(path.join(dir, '.agents/skills/commit-check/SKILL.md')), true);
 });

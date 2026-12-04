@@ -21,6 +21,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:watch": "node --watch --test test/*.test.js",
+    "audit:context": "node tool/context-audit.js",
     "test:coverage": "node --test --experimental-test-coverage test/*.test.js",
     "prepublishOnly": "node --test test/*.test.js",
     "codex:smoke": "node tool/codex-smoke.js",

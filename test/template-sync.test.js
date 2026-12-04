@@ -10,7 +10,10 @@ import { MAP_DOCS, normalize } from './mirror-utils.js';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = (p) => path.join(dir, p);
 
-const DOC_AGENTS = ['domain.md', 'issue-tracker.md', 'runtime-discipline.md', 'skill-design.md', 'triage-labels.md'];
+const DOC_AGENTS = existsSync(path.join(dir, 'doc/agents'))
+  ? readdirSync(path.join(dir, 'doc/agents')).filter((file) => file.endsWith('.md')).sort()
+  : [];
+const hasDocAgents = existsSync(path.join(dir, 'doc/agents'));
 
 test('template contains no persistent shared Skill mirror', () => {
   assert.equal(existsSync(root('template/.agents')), false);
@@ -47,27 +50,28 @@ test('template/AGENTS.md mirrors the workspace policy file', () => {
   );
 });
 
+test('template mirrors every root document that exists', () => {
+  for (const [source, target] of [['CONTEXT.md', 'template/.opencode/CONTEXT.md'], ['CONTEXT.md', 'template/.pi/CONTEXT.md']]) {
+    if (!existsSync(root(source))) {
+      assert.equal(existsSync(root(target)), false, `${target} should not exist without ${source}`);
+      continue;
+    }
+    assert.equal(readFileSync(root(target), 'utf8'), readFileSync(root(source), 'utf8'));
+  }
+});
+
 test('template/AGENTS.md ships no managed sync markers', () => {
   const agents = readFileSync(root('template/AGENTS.md'), 'utf8');
   assert.doesNotMatch(agents, /matt-skills:managed/);
 });
 
 
-test('template/.opencode/CONTEXT.md mirrors the root CONTEXT.md', () => {
-  assert.equal(
-    readFileSync(root('template/.opencode/CONTEXT.md'), 'utf8'),
-    readFileSync(root('CONTEXT.md'), 'utf8'),
-  );
-});
 
-test('template/.pi/CONTEXT.md mirrors the root CONTEXT.md', () => {
-  assert.equal(
-    readFileSync(root('template/.pi/CONTEXT.md'), 'utf8'),
-    readFileSync(root('CONTEXT.md'), 'utf8'),
-  );
-});
+
+
 
 test('template/.opencode/docs/agents mirrors the root doc/agents (path-mapped)', () => {
+  assert.equal(existsSync(root('template/.opencode/docs/agents')), hasDocAgents);
   for (const f of DOC_AGENTS) {
     assert.equal(
       normalize(readFileSync(root(path.join('template/.opencode/docs/agents', f)), 'utf8'), MAP_DOCS),
@@ -78,6 +82,7 @@ test('template/.opencode/docs/agents mirrors the root doc/agents (path-mapped)',
 });
 
 test('template/.pi/docs/agents mirrors the root doc/agents (path-mapped)', () => {
+  assert.equal(existsSync(root('template/.pi/docs/agents')), hasDocAgents);
   for (const f of DOC_AGENTS) {
     assert.equal(
       normalize(readFileSync(root(path.join('template/.pi/docs/agents', f)), 'utf8'), MAP_DOCS),

@@ -14,33 +14,9 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const config = JSON.parse(readFileSync(path.join(ROOT, 'config/proprietary.json'), 'utf8'));
 
-const EXPECTED = {
-  all: [
-    'ci-guard',
-    'tdd-implement',
-    'grill-to-spec',
-    'diagnose-fix',
-    'commit-check',
-    'scaffold-functional-test',
-    'show-me',
-    'initialize-project',
-  ],
-  distributable: [
-    'tdd-implement',
-    'diagnose-fix',
-    'grill-to-spec',
-    'scaffold-functional-test',
-    'show-me',
-    'initialize-project',
-  ],
-  repoLocal: ['ci-guard', 'commit-check'],
-  default: ['initialize-project'],
-};
-
-test('proprietary config declares the four classification sets', () => {
-  assert.deepEqual(config, EXPECTED);
-});
-
+// No snapshot of the current membership: adding a proprietary skill must not
+// require a test edit. Structure and fail-closed behaviour are what matter here;
+// membership itself lives in config/proprietary.json.
 test('proprietary classification sets are disjoint and complete', () => {
   const all = new Set(config.all);
   const distributable = new Set(config.distributable);

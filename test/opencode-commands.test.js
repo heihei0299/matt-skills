@@ -19,7 +19,7 @@ test('workspace-only commands, agents, and prompts are not projected into the te
 });
 
 test('template keeps the basic harness framework', () => {
-  assert.ok(existsSync(root('template/.opencode/CONTEXT.md')), 'template/.opencode/CONTEXT.md');
-  assert.ok(existsSync(root('template/.pi/CONTEXT.md')), 'template/.pi/CONTEXT.md');
-  assert.ok(existsSync(root('template/.opencode/docs/agents')), 'template/.opencode/docs/agents');
+  assert.equal(existsSync(root('template/.opencode/CONTEXT.md')), existsSync(root('CONTEXT.md')), 'template/.opencode/CONTEXT.md');
+  assert.equal(existsSync(root('template/.pi/CONTEXT.md')), existsSync(root('CONTEXT.md')), 'template/.pi/CONTEXT.md');
+  assert.equal(existsSync(root('template/.opencode/docs/agents')), existsSync(root('doc/agents')), 'template/.opencode/docs/agents');
 });

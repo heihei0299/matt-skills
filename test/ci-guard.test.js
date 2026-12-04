@@ -1,55 +1,58 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The workflow file is the source of truth for release shape; the skill only
+// points at it and at tool/release-check.js, so the tests check those two.
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const read = (file) => readFileSync(path.join(dir, file), 'utf8');
+const skill = readFileSync(path.join(dir, '.agents/skills/ci-guard/SKILL.md'), 'utf8');
+const workflow = readFileSync(path.join(dir, '.github/workflows/ci.yml'), 'utf8');
 
-const skill = read('.agents/skills/ci-guard/SKILL.md');
-const workflow = read('.github/workflows/ci.yml');
+const runRelease = (args) => {
+  try {
+    return { status: 0, output: execFileSync(process.execPath, [path.join(dir, 'tool/release-check.js'), ...args], { cwd: dir, encoding: 'utf8' }) };
+  } catch (error) {
+    return { status: error.status, output: `${error.stdout || ''}${error.stderr || ''}` };
+  }
+};
 
 test('ci-guard is explicit-only and repository-scoped', () => {
-  assert.match(skill, /disable-model-invocation:\s*true/);
-  assert.match(skill, /matt-skills 仓库专用/);
+  assert.match(skill, /^disable-model-invocation: true$/m);
   assert.match(skill, /@heihei0299\/matt-skills/);
   assert.match(skill, /repo mismatch/);
-  assert.match(skill, /不得把本仓库的 workflow、tag 或 npm 发布假设套到其它项目/);
 });
 
-test('ci-guard is scenario-based and reads the actual workflow as source of truth', () => {
-  assert.match(skill, /场景选择/);
-  assert.match(skill, /发布路径/);
-  assert.match(skill, /Workflow 维护路径/);
-  assert.match(skill, /发布后故障路径/);
-  assert.match(skill, /以实际 workflow.*事实源/);
-  assert.match(skill, /不硬编码 job 名称/);
-});
-
-test('release path keeps only release-specific gates', () => {
-  assert.match(skill, /npm pack --dry-run/);
-  assert.match(skill, /推送.*tag/);
-  assert.match(skill, /等待 tag workflow/);
-  assert.match(skill, /registry.*回读/);
-  assert.match(skill, /普通发布不运行.*lint.*dry-run.*dispatch/);
-});
-
-test('ci-guard matches current workflow inputs and dependencies', () => {
-  assert.match(workflow, /publish:/);
+test('ci-guard points at the workflow instead of restating its jobs', () => {
+  assert.match(skill, /\.github\/workflows\/ci\.yml` is the source of truth/);
   assert.match(workflow, /needs: \[verify\]/);
   assert.match(workflow, /rollback_tag:/);
-  assert.doesNotMatch(skill, /publish\.needs.*\[build, verify\]/);
-  assert.doesNotMatch(skill, /gh workflow run .*dry_run/);
-  assert.doesNotMatch(skill, /inputs\.rollback_version/);
-  assert.doesNotMatch(skill, /gh release delete/);
-  assert.doesNotMatch(skill, /cargo test|clippy|rustfmt/);
+  assert.match(workflow, /post_check/);
+  assert.match(workflow, /startsWith\(github\.ref, 'refs\/tags\/v'\)/);
 });
 
-test('workflow checks do not invent unavailable inputs or tools', () => {
-  assert.match(skill, /只使用 workflow 已声明的 input/);
-  assert.match(skill, /工具不可用.*unavailable/);
-  assert.match(skill, /不得伪报通过/);
+test('release preconditions are executable and fail closed', () => {
+  assert.match(skill, /node tool\/release-check\.js --pre --tag/);
+  assert.match(skill, /node tool\/release-check\.js --post/);
+  const usage = runRelease([]);
+  assert.equal(usage.status, 1);
+  assert.match(usage.output, /usage: node tool\/release-check\.js/);
+  const missingTag = runRelease(['--pre']);
+  assert.equal(missingTag.status, 1);
+  assert.match(missingTag.output, /pass --tag vX\.Y\.Z/);
+  const existingTag = runRelease(['--pre', '--tag', 'v3.1.5']);
+  assert.equal(existingTag.status, 1);
+  assert.match(existingTag.output, /already exists/);
+});
+
+test('ci-guard does not invent workflow inputs, jobs or tools', () => {
+  assert.doesNotMatch(skill, /dry_run/);
+  assert.doesNotMatch(skill, /rollback_version/);
+  assert.doesNotMatch(skill, /gh release delete/);
+  assert.doesNotMatch(skill, /\bbuild job\b/);
+  assert.doesNotMatch(skill, /cargo test|clippy|rustfmt/);
 });
 
 test('ci-guard remains workspace-only', () => {

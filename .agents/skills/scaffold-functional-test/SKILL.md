@@ -8,7 +8,7 @@ description: "Scaffold a repo-specific functional-test skill from spec — use w
 
 从仓库 spec 生成仓库专属的功能测试 skill。它是一次性 scaffold，不负责常规实例执行，也不进入 TDD 红绿循环。
 
-生成物：`.agents/skills/<repo>-functional-test/`，至少包含 `SKILL.md` 与 `references/instances.md`；可按需要包含 runner。实例字段、溯源、指纹和保护段统一遵循 [`references/schema.md`](references/schema.md)。生成物纳入 git，但不复制到 `template/`。
+生成物：`.agents/skills/<repo>-functional-test/`，至少包含 SKILL.md 与 references/instances.md（相对生成目录）；可按需要包含 runner。实例字段、溯源、指纹和保护段统一遵循 [`references/schema.md`](references/schema.md)。生成物纳入 git，但不复制到 `template/`。
 
 ## 流程
 
@@ -60,5 +60,4 @@ spec 不存在时可从 README 与 `--help` 建立候选清单，但必须把它
 
 - 实例 schema：[`references/schema.md`](references/schema.md)
 - 领域术语：`CONTEXT.md`
-- 技能设计规则：`doc/agents/skill-design.md`
 - 示范产物：`.agents/skills/instance-test/`

@@ -1,6 +1,6 @@
 ---
 name: diagnose-fix
-description: "Complete diagnosis→fix→regression channel for bugs and performance regressions: diagnose, then fix behind observed red regression evidence. Functional bugs require a failing regression test; performance regressions may use a benchmark/perf harness with an explicit failing threshold. Use when the user says diagnose/debug/fix this, or reports something broken/throwing/failing/slow — prefer this over diagnosing-bugs when a fix is wanted, not just a diagnosis."
+description: "Diagnose then fix, with a red regression test or a failing perf threshold behind the fix. Use for broken/failing/slow reports when a fix is wanted."
 ---
 
 # Diagnose Fix

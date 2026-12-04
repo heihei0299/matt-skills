@@ -67,4 +67,3 @@ For each **instance** in order:
 
 - 生成器：`scaffold-functional-test`（读 spec 产出本 skill）
 - 领域术语：`CONTEXT.md`
-- 技能设计：`docs/agents/skill-design.md`

@@ -15,6 +15,7 @@ const BUILDER_SOURCES = ['tool', 'config', 'doc/agents', 'AGENTS.md', 'CONTEXT.m
 function createBuilderFixture() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'matt-skills-template-'));
   for (const name of BUILDER_SOURCES) {
+    if (!existsSync(path.join(REPO_ROOT, name))) continue;
     cpSync(path.join(REPO_ROOT, name), path.join(root, name), { recursive: true });
   }
   return root;
@@ -56,7 +57,11 @@ test('build-template creates the skeleton without a shared Skill source or mirro
     for (const rel of ['.opencode/commands', '.opencode/agents', '.pi/agents', '.pi/prompts', '.codex']) {
       assert.equal(existsSync(path.join(root, 'template', rel)), false, `${rel} should not be projected`);
     }
-    assert.equal(existsSync(path.join(root, 'template', '.opencode', 'docs', 'agents')), true);
+    assert.equal(
+      existsSync(path.join(root, 'template', '.opencode', 'docs', 'agents')),
+      existsSync(path.join(root, 'doc', 'agents')),
+      'docs projection must follow the source',
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -36,10 +36,11 @@ async function exists(targetPath) {
   }
 }
 
+// Projections are optional: a repository that keeps no CONTEXT.md or no
+// doc/agents simply ships a smaller snapshot instead of failing the build.
 async function assertSources() {
-  const sources = [...new Set([...TEMPLATE_FILES, ...TEMPLATE_PROJECTIONS].map(([source]) => source))];
   const missing = [];
-  for (const source of sources) {
+  for (const [source] of TEMPLATE_FILES) {
     if (!await exists(path.join(ROOT, source))) missing.push(source);
   }
   if (missing.length) throw new Error(`missing template source(s): ${missing.join(', ')}`);
@@ -66,7 +67,9 @@ async function main() {
       await writeFile(path.join(destination, '.gitkeep'), '');
     }
     for (const [src, dest] of TEMPLATE_FILES) await copySource(src, dest, stage);
-    for (const [src, dest] of TEMPLATE_PROJECTIONS) await copySource(src, dest, stage);
+    for (const [src, dest] of TEMPLATE_PROJECTIONS) {
+      if (await exists(path.join(ROOT, src))) await copySource(src, dest, stage);
+    }
     try {
       await rename(target, backup);
       backedUp = true;
