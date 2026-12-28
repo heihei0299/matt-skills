@@ -1,18 +1,16 @@
 # Domain Docs
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+How engineering skills consume this repository's domain documentation while exploring and changing the codebase.
 
-## Before exploring, read these
+## Before exploring
 
-- **`CONTEXT.md`** at the repo root, or
-- **`CONTEXT-MAP.md`** at the repo root if it exists — it points at one `CONTEXT.md` per context. Read each one relevant to the topic.
-- **`doc/adr/`** — read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/doc/adr/` for context-scoped decisions.
-
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+- Read [CONTEXT.md](../../CONTEXT.md) at the repository root, or `CONTEXT-MAP.md` when present and pointing to one `CONTEXT.md` per context; read each context relevant to the task.
+- Read the ADRs under `doc/adr/` that touch the area, and in a multi-context repository also check `src/<context>/doc/adr/`.
+- If these files do not exist, proceed silently. Do not flag their absence or suggest creating them upfront; `/domain-modeling` creates them when terms or decisions are actually resolved.
 
 ## File structure
 
-Single-context repo (most repos):
+Single-context repository:
 
 ```
 /
@@ -23,7 +21,7 @@ Single-context repo (most repos):
 └── src/
 ```
 
-Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
+Multi-context repository, identified by `CONTEXT-MAP.md` at the root:
 
 ```
 /
@@ -40,12 +38,12 @@ Multi-context repo (presence of `CONTEXT-MAP.md` at the root):
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `CONTEXT.md`. Don't drift to synonyms the glossary explicitly avoids.
+When an issue title, refactor proposal, hypothesis, or test name refers to a domain concept, use the term defined in `CONTEXT.md`. Do not drift to the synonyms that the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal — either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+If the needed concept is missing from the glossary, treat that as a signal: either the output is inventing language the project does not use, or there is a real vocabulary gap to note for `/domain-modeling`.
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+When a proposed change contradicts an existing ADR, surface the conflict explicitly instead of silently overriding the decision:
 
 > _Contradicts ADR-0007 (event-sourced orders) — but worth reopening because…_
